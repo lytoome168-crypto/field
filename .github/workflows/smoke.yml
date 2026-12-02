@@ -1,0 +1,32 @@
+name: smoke
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Render every mode
+        run: |
+          for mode in plasma fire ripples tunnel mandelbrot julia life; do
+            python field.py --mode "$mode" --frame 8 --size 40x12 --no-color > /dev/null
+          done
+      - name: Check plain output is clean
+        run: |
+          python field.py --mode plasma --frame 3 --size 40x12 --no-color > /tmp/still.txt
+          if grep -qF $'\x1b' /tmp/still.txt; then
+            echo "ANSI escape found in --no-color output"
+            exit 1
+          fi
+          test "$(wc -l < /tmp/still.txt)" -eq 12
